@@ -13,4 +13,5 @@ __pycache__/
 .garth/
 *.token
 tokens/
+backend/.tokens/
 *.egg-info/
