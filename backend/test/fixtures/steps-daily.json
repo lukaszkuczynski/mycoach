@@ -1,0 +1,8 @@
+[
+  { "calendarDate": "2026-11-23", "totalSteps": 9120, "totalDistance": 7012, "stepGoal": 8000 },
+  { "calendarDate": "2026-11-21", "totalSteps": 10432, "totalDistance": 8011, "stepGoal": 8000 },
+  { "calendarDate": "2026-11-22", "totalSteps": null, "totalDistance": null, "stepGoal": 8000 },
+  { "calendarDate": "2026-11-24", "totalSteps": 4310, "totalDistance": 3302, "stepGoal": null },
+  { "calendarDate": "2026-11-23", "totalSteps": 9180, "totalDistance": 7050, "stepGoal": 8000 },
+  { "calendarDate": "2026-11-25", "totalSteps": 0, "totalDistance": 0, "stepGoal": 8000 }
+]
