@@ -19,8 +19,17 @@ npm install
 | backend  | `npm run dev:backend`  | http://localhost:3000 |
 | frontend | `npm run dev:frontend` | http://localhost:5173 |
 
+## Garmin
+
+Copy `backend/.env.example` to `backend/.env` and set `GARMIN_PERSONAL_API_KEY`.
+Check the connection by hand (prints the steps JSON):
+
+```sh
+npm run garmin:steps -w backend -- 2026-11-21 2026-11-27
+```
+
 ## Scripts
 
-`npm run lint`, `npm run format`, `npm run build`.
+`npm run lint`, `npm run format`, `npm run build`, `npm test -w backend`.
 
 Secrets (`.env`, Garmin tokens) are git-ignored; never commit them.
