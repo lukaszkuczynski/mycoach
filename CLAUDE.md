@@ -7,7 +7,7 @@ Let the backend be based on express, frontend on react.
 
 # Used APIs
 Garmin API that can be used can be retrieved from https://developer.garmin.com/gc-developer-program/personal/swagger-docs/.
-you may use client from garmin https://github.com/garmin/connect-personal-api-python
+Call it directly over HTTPS from the Express backend (base URL `https://personal.connectapi.garmin.com`).
 
 # UI
 frontend should be in light blue and gray colours.
