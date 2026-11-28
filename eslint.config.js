@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['**/dist', '**/node_modules', 'garmin-service'] },
+  { ignores: ['**/dist', '**/node_modules'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ['backend/**/*.ts'], languageOptions: { globals: globals.node } },

@@ -3,93 +3,96 @@
 Each work item below is written to be saved as a GitHub issue (title = heading, body = the rest).
 
 ## Scope
-A minimal web app that shows daily step counts for the last 7 days, using the Garmin personal API. No recommendations, auth UI or database yet.
+A minimal web app that shows daily step counts for the last 7 days, using the Garmin Personal API. No recommendations, auth UI or database yet.
 
 ## Architecture
-The Garmin Python client is isolated in `garmin-service/`. Express is the only API the frontend talks to.
+The whole app is TypeScript. Express calls the Garmin Personal API directly over HTTPS.
 
 ```
-React (frontend/) -> Express (backend/) -> Python service (garmin-service/) -> Garmin API
+React (frontend/) -> Express (backend/) -> Garmin Personal API (https://personal.connectapi.garmin.com)
 ```
 
-Why a sidecar service rather than Express spawning a Python script: easy to test and mock, credentials live in one place, and it can later be swapped for a native TypeScript client without touching Express or the frontend.
+Garmin access sits in one backend module (`backend/src/garmin/`). Route handlers depend on its interface, not on `fetch`, so it is easy to mock and to extend with more endpoints later (stress, HRV, sleep, activities).
+
+### Garmin Personal API calls
+Spec: https://developer.garmin.com/gc-developer-program/personal/swagger-docs/
+
+| Purpose | Request | Notes |
+| --- | --- | --- |
+| Get bearer token | `POST /personalapitoken-service/personal-api/personal-api-key/token`, header `Authorization: ApiKey <GARMIN_PERSONAL_API_KEY>` | The response body is the raw JWT (text, not JSON). Read the expiry from the JWT's `exp` claim. |
+| Daily steps | `GET /usersummary-service/stats/steps/daily/{start}/{end}`, headers `Authorization: Bearer <token>`, `Accept: application/json` | Dates are `YYYY-MM-DD`, inclusive. At most 28 days per request. Returns `StepsDailyStatDTO[]`: `{ calendarDate, totalSteps, totalDistance, stepGoal }`, where any of these can be `null`. |
+
+Token handling:
+- Cache the token in memory. Optionally also cache it in a git-ignored file (`backend/.tokens/`), so `tsx watch` restarts don't request a new one each time.
+- Reuse the token until 1 hour before `exp`, then request a new one.
+- On a `401` from a data endpoint, request a new token and retry once.
 
 Shared contract for steps data: `{ date: string (YYYY-MM-DD); steps: number; goal?: number }[]`
 
 ## Order
-1 first. Then two tracks in parallel: Python (2, 3) and Express (4, 5), with the frontend (6, 7) alongside, since each side codes against the agreed contract. 8 last.
+1 first. Then two tracks in parallel: backend (2, 3) and frontend (4, 5), since each side codes against the agreed contract. 6 last.
 
 ## Risks
-- **Process management:** three processes complicate local dev and later deployment. Item 8 covers local dev; deployment is out of scope.
-- **Garmin client limits:** item 2's scope depends on what the client exposes for daily steps. Check against the already-completed API spike.
+- **Token endpoint details:** check the token response format and error codes against the Swagger docs and against real Garmin in item 2.
+- **Rate limits:** Garmin's limits for personal keys are unknown. Caching the token (and later the day data) keeps the number of calls low.
+- **Secrets in the backend:** the API key lives in `backend/.env`. Never log it or the bearer token.
 
 ---
 
 ## 1. Scaffold the monorepo
 Labels: `chore`
 
-- Create `backend/` (Express, TypeScript), `frontend/` (React, TypeScript, Vite) and `garmin-service/` (Python 3, `pyproject.toml`, venv).
-- Add a root README, lint and format config, and a `.gitignore` excluding `.env`, `.venv` and Garmin tokens.
-- Update `CLAUDE.md` to state Python is allowed for the Garmin adapter only.
+- Create `backend/` (Express, TypeScript, `tsx` for dev) and `frontend/` (React, TypeScript, Vite) as npm workspaces.
+- Add a root README, lint and format config (ESLint, Prettier), and a `.gitignore` excluding `node_modules`, `dist`, `.env` and `backend/.tokens/`.
 
-**Done when:** all three apps start locally.
+**Done when:** both apps start locally.
 
-## 2. Python service: Garmin client wrapper
-Labels: `garmin-service` · Depends on: 1
+## 2. Backend: Garmin API client
+Labels: `backend` · Depends on: 1
 
-- Install the Garmin client (`garmin/connect-personal-api-python`); load credentials and tokens from env vars, with `.env.example`.
-- Add a thin module wrapping the client that returns `[{ date, steps, goal? }]` for a date range. Check the client's actual method for daily steps first.
-- Handle auth, rate-limit and network errors.
-- Unit tests with the client mocked; reuse the spike's sample response as a fixture.
+- `backend/src/garmin/`:
+  - `auth.ts`: `GarminTokenProvider.getToken({ forceRefresh? })` exchanges the API key for a bearer token, decodes `exp` from the JWT (no signature check), and caches the token as described above.
+  - `client.ts`: `GarminClient.getDailySteps(from, to)` splits the range into chunks of at most 28 days, calls the steps endpoint for each and merges the results. On a 401 it refreshes the token and retries once.
+  - `steps.ts`: `parseSteps(raw)` maps `StepsDailyStatDTO` to the contract, skips days where `totalSteps` is `null`, drops `goal` when `stepGoal` is `null`, de-duplicates by date and sorts ascending.
+  - `errors.ts`: `GarminAuthError` (missing key, 401/403), `GarminRateLimitError` (429), `GarminUnavailableError` (network error, timeout, 5xx, unexpected body).
+- Use native `fetch` with `AbortSignal.timeout`. Read `GARMIN_PERSONAL_API_KEY`, `GARMIN_PERSONAL_API_BASE_URL` (optional) and `GARMIN_TIMEOUT_MS` from env, loaded with `dotenv` (or `node --env-file`). Add `backend/.env.example`.
+- Write unit tests with `vitest` and `fetch` mocked, covering chunking, token caching and expiry, the 401 retry, error mapping and parsing. Use a sample steps response as a fixture.
+- Add a manual check script: `npm run garmin:steps -w backend -- 2026-11-21 2026-11-27` prints the contract JSON.
 
-**Done when:** the wrapper returns correct data for a date range against the mock and, manually, against real Garmin.
+**Done when:** the client returns correct data for a date range against the mocks and, run by hand, against real Garmin.
 
-## 3. Python service: HTTP API
-Labels: `garmin-service` · Depends on: 2
+## 3. Express: `GET /api/steps?days=7`
+Labels: `backend` · Depends on: 2
 
-- `GET /steps?from=&to=` and `GET /health` (FastAPI recommended for typed validation).
-- Bind to localhost only; consistent JSON error shape.
-- Endpoint tests.
+- Inject `GarminClient` into the router so tests can pass a fake.
+- `days` defaults to 7; validate it as an integer from 1 to 30. The range is today and the `days - 1` days before it, in the server's local time zone.
+- Fill missing days with `{ steps: 0 }` and sort ascending.
+- Map Garmin errors to HTTP: auth → 502 with `code: "GARMIN_AUTH"`, rate limit → 503 with `Retry-After`, unavailable → 502. Use one error shape: `{ error: { code, message } }`.
+- Allow CORS from the frontend dev origin. Add a `/health` route.
+- Endpoint tests with `supertest`.
 
-**Done when:** `curl localhost:<port>/steps?from=...&to=...` returns the contract shape.
+**Done when:** a default call returns 7 entries, oldest first.
 
-## 4. Express: Garmin service client
-Labels: `backend` · Depends on: 1 (can use a mocked contract from 3)
-
-- Typed `GarminServiceClient.getSteps(from, to)` calling the Python service.
-- Service URL from config; timeouts; translate upstream errors into API errors.
-- Unit tests with mocked HTTP.
-
-## 5. Express: `GET /api/steps?days=7`
-Labels: `backend` · Depends on: 4
-
-- Default 7 days; validate `days` (1-30).
-- Fill missing days with 0; sort ascending.
-- Consistent error shape; CORS for the frontend dev origin; `/health` route.
-- Endpoint tests.
-
-**Done when:** the endpoint returns 7 entries, oldest first, for a default call.
-
-## 6. Frontend: API client and data hook
+## 4. Frontend: API client and data hook
 Labels: `frontend` · Depends on: 1
 
-- Typed `fetchSteps(days)` and a `useSteps()` hook with loading, error and data states.
-- Dev proxy to Express.
+- A typed `fetchSteps(days)` and a `useSteps()` hook with loading, error and data states.
+- A Vite dev proxy for `/api` to Express.
 
-## 7. Frontend: 7-day steps view
-Labels: `frontend` · Depends on: 6
+## 5. Frontend: 7-day steps view
+Labels: `frontend` · Depends on: 4
 
-- Bar chart with weekday and date per bar (lightweight chart library or plain SVG).
-- Table of the same numbers; highlight today.
-- Loading, error-with-retry and empty states; responsive layout.
+- A bar chart showing the weekday and date for each bar (plain SVG or a lightweight library), in light blue and gray, with a monospace font.
+- A table of the same numbers, with today highlighted.
+- Loading, error-with-retry and empty states, and a responsive layout.
 - Component tests.
 
 **Done when:** opening the app shows the last 7 days of steps from real data.
 
-## 8. Wire up, docs and CI
-Labels: `chore` · Depends on: 3, 5, 7
+## 6. Wire up, docs and CI
+Labels: `chore` · Depends on: 3, 5
 
-- One root command (e.g. a `concurrently` script) that starts all three processes.
-- README setup docs, including how to get Garmin credentials.
-- Manual end-to-end check against real data.
-- CI workflow: lint, test and build for backend and frontend; lint and test for the Python service.
+- One root `npm run dev` (with `concurrently`) that starts the backend and the frontend.
+- README setup docs, including how to create a Garmin Personal API key.
+- A manual end-to-end check against real data.
+- A CI workflow that runs lint, test and build for the backend and the frontend.
