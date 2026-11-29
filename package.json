@@ -5,16 +5,22 @@
     "backend",
     "frontend"
   ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,gray npm:dev:backend npm:dev:frontend",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
     "build": "npm run build -w backend -w frontend",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "npm test -w backend -w frontend"
   },
   "devDependencies": {
     "@eslint/js": "^9",
+    "concurrently": "^9.2.5",
     "eslint": "^9",
     "eslint-plugin-react-hooks": "^5",
     "globals": "^15",
