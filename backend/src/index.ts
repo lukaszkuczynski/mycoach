@@ -1,11 +1,8 @@
-import express from 'express';
+import { createApp } from './app.js';
+import { createGarminClient } from './garmin/index.js';
 
-const app = express();
 const port = Number(process.env.PORT ?? 3000);
-
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
+const app = createApp({ steps: createGarminClient() });
 
 app.listen(port, () => {
   console.log(`backend listening on http://localhost:${port}`);
