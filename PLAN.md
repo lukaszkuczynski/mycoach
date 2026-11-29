@@ -68,7 +68,7 @@ Labels: `backend` · Depends on: 2
 - `days` defaults to 7; validate it as an integer from 1 to 30. The range is today and the `days - 1` days before it, in the server's local time zone.
 - Fill missing days with `{ steps: 0 }` and sort ascending.
 - Map Garmin errors to HTTP: auth → 502 with `code: "GARMIN_AUTH"`, rate limit → 503 with `Retry-After`, unavailable → 502. Use one error shape: `{ error: { code, message } }`.
-- Allow CORS from the frontend dev origin. Add a `/health` route.
+- Add a `/health` route. No CORS: the frontend reaches `/api` through the Vite dev proxy (item 4), so requests are same-origin.
 - Endpoint tests with `supertest`.
 
 **Done when:** a default call returns 7 entries, oldest first.
