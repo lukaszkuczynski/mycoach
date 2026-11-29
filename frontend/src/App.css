@@ -59,3 +59,119 @@ tbody tr:last-child td {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* --- states --- */
+
+.status {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+}
+
+.status.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--accent);
+}
+
+.status.error p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  padding: 4px 16px;
+  color: #f1f7ff;
+  background: var(--accent);
+  border: 1px solid var(--text-h);
+  cursor: pointer;
+}
+
+button:hover,
+button:focus-visible {
+  background: var(--text-h);
+}
+
+/* --- chart --- */
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  box-shadow: 4px 4px 0 var(--border);
+  font-family: var(--mono);
+}
+
+.chart .axis {
+  stroke: var(--gray);
+}
+
+.chart .bar {
+  fill: var(--border);
+}
+
+.chart .bar.met {
+  fill: var(--accent);
+}
+
+.chart .bar.zero {
+  fill: var(--gray-light);
+}
+
+.chart .bar.today {
+  stroke: var(--text-h);
+  stroke-width: 2;
+}
+
+.chart .goal {
+  stroke: var(--gray);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.chart text {
+  text-anchor: middle;
+  font-size: 12px;
+  fill: var(--text);
+}
+
+.chart .value {
+  fill: var(--text-h);
+  font-weight: 700;
+}
+
+/* --- table --- */
+
+.table-wrap {
+  overflow-x: auto;
+  padding: 0 4px 4px 0; /* room for the table's offset shadow */
+}
+
+tbody tr.today {
+  background: var(--highlight);
+  font-weight: 700;
+  color: var(--text-h);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+@media (max-width: 480px) {
+  main {
+    padding: 16px;
+  }
+
+  table {
+    font-size: 14px;
+  }
+
+  th,
+  td {
+    padding: 6px 8px;
+  }
+}
