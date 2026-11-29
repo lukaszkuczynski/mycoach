@@ -20,10 +20,15 @@ describe('useSteps', () => {
     mockedFetchSteps.mockResolvedValue(week);
 
     const { result } = renderHook(() => useSteps());
-    expect(result.current).toEqual({ loading: true });
+    expect(result.current).toEqual({ loading: true, retry: expect.any(Function) });
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current).toEqual({ loading: false, data: week, error: undefined });
+    expect(result.current).toEqual({
+      loading: false,
+      data: week,
+      error: undefined,
+      retry: expect.any(Function),
+    });
     expect(mockedFetchSteps).toHaveBeenCalledWith(7);
   });
 
@@ -34,7 +39,12 @@ describe('useSteps', () => {
     const { result } = renderHook(() => useSteps(3));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current).toEqual({ loading: false, error, data: undefined });
+    expect(result.current).toEqual({
+      loading: false,
+      error,
+      data: undefined,
+      retry: expect.any(Function),
+    });
   });
 
   it('goes back to loading and ignores the stale response when days changes', async () => {
@@ -51,5 +61,22 @@ describe('useSteps', () => {
 
     await act(async () => resolveFirst([{ date: '2026-11-23', steps: 1 }])); // late, for days=7
     expect(result.current.data).toBe(week);
+  });
+
+  it('retry refetches, reporting loading until the new response lands', async () => {
+    let resolveRetry!: (data: DailySteps[]) => void;
+    mockedFetchSteps
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockReturnValueOnce(new Promise((resolve) => (resolveRetry = resolve)));
+
+    const { result } = renderHook(() => useSteps());
+    await waitFor(() => expect(result.current.error?.message).toBe('offline'));
+
+    act(() => result.current.retry());
+    expect(result.current.loading).toBe(true);
+    expect(mockedFetchSteps).toHaveBeenCalledTimes(2);
+
+    await act(async () => resolveRetry(week));
+    expect(result.current).toMatchObject({ loading: false, data: week, error: undefined });
   });
 });
