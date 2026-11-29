@@ -6,6 +6,9 @@
   --text-h: #12315a;
   --accent: #3b6fb6;
   --stripe: rgba(59, 111, 182, 0.1);
+  --gray: #6b7280;
+  --gray-light: #c7cad1;
+  --highlight: #d6e6fa;
 
   --mono: 'Courier New', Courier, ui-monospace, monospace;
 
